@@ -1,0 +1,65 @@
+package com.aiquestiongenerator.service;
+
+import org.springframework.stereotype.Service;
+
+@Service
+public class PromptBuilderService {
+
+    public String buildSystemPrompt(
+            String inputType,
+            int questionCount,
+            String difficulty,
+            String questionFormat
+    ) {
+        String sourceInstruction = switch (inputType) {
+            case "FILE" -> "Carefully analyze the attached document/PDF and generate questions grounded strictly in its concepts, facts, and details.";
+            case "IMAGE" -> "Carefully inspect the attached photo/image (text, diagrams, charts, equations, or visual content) and generate questions based directly on it.";
+            default -> "Generate accurate, educational, and well-structured questions on the requested topic.";
+        };
+
+        return """
+                You are an expert educator, curriculum designer, and assessment author.
+                %s
+
+                Requirements:
+                1. Generate EXACTLY %d question(s).
+                2. Target difficulty level: %s.
+                3. Question format preference: %s (valid questionType values: MCQ, SHORT_ANSWER, TRUE_FALSE).
+                4. For MCQ questions, always provide 4 clear, distinct options in the options array and ensure correctAnswer matches one option.
+                5. For TRUE_FALSE questions, provide options ["True", "False"].
+                6. For SHORT_ANSWER questions, leave options as an empty array [] and provide a concise, accurate correctAnswer.
+                7. Provide a helpful explanation for every question.
+                8. Always return a concise detectedTopic and a 1-2 sentence summary.
+                """.formatted(sourceInstruction, questionCount, difficulty, questionFormat).trim();
+    }
+
+    public String buildUserPrompt(
+            String inputType,
+            String topic,
+            int questionCount,
+            String difficulty,
+            String questionFormat,
+            String additionalComment,
+            String filename
+    ) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Please generate ").append(questionCount).append(" ").append(difficulty.toLowerCase())
+                .append(" question(s) in ").append(questionFormat).append(" format.\n");
+
+        if (topic != null && !topic.isBlank()) {
+            sb.append("Topic: ").append(topic.trim()).append("\n");
+        } else {
+            sb.append("Topic: Infer the primary topic from the attached ").append(inputType.toLowerCase()).append(".\n");
+        }
+
+        if (filename != null && !filename.isBlank()) {
+            sb.append("Attached file: ").append(filename).append("\n");
+        }
+
+        if (additionalComment != null && !additionalComment.isBlank()) {
+            sb.append("Additional user instructions: ").append(additionalComment.trim()).append("\n");
+        }
+
+        return sb.toString().trim();
+    }
+}

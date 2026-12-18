@@ -31,20 +31,9 @@ public class WebConfig implements WebMvcConfigurer {
     public RestClient aiServiceRestClient() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
-        factory.setReadTimeout(Duration.ofSeconds(120));
+        factory.setReadTimeout(Duration.ofSeconds(180));
         return RestClient.builder()
                 .baseUrl(appProperties.getAiService().getUrl())
-                .requestFactory(factory)
-                .build();
-    }
-
-    @Bean
-    public RestClient geminiRestClient() {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(15));
-        factory.setReadTimeout(Duration.ofSeconds(120));
-        return RestClient.builder()
-                .baseUrl(appProperties.getGemini().getBaseUrl())
                 .requestFactory(factory)
                 .build();
     }

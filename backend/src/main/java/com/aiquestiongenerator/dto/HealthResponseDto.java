@@ -4,7 +4,8 @@ public record HealthResponseDto(
         String status,
         String backendService,
         String aiServiceStatus,
-        boolean geminiApiKeyConfigured,
+        String aiModel,
+        boolean aiModelReady,
         int maxFileSizeMb
 ) {
 }

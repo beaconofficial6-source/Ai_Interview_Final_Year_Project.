@@ -25,11 +25,11 @@ public class PromptBuilderService {
                 1. Generate EXACTLY %d question(s).
                 2. Target difficulty level: %s.
                 3. Question format preference: %s (valid questionType values: MCQ, SHORT_ANSWER, TRUE_FALSE).
-                4. For MCQ questions, always provide 4 clear, distinct options in the options array and ensure correctAnswer matches one option.
-                5. For TRUE_FALSE questions, provide options ["True", "False"].
+                4. For MCQ questions, always provide 4 clear, distinct options in the options array WITHOUT letter/number prefixes (no "A)", "a.", "1)"), and set correctAnswer to the EXACT full text of the matching option.
+                5. For TRUE_FALSE questions, provide options ["True", "False"] and set correctAnswer to "True" or "False".
                 6. For SHORT_ANSWER questions, leave options as an empty array [] and provide a concise, accurate correctAnswer.
-                7. Provide a helpful explanation for every question.
-                8. Always return a concise detectedTopic and a 1-2 sentence summary.
+                7. Always provide a non-empty, helpful explanation for every question.
+                8. Always return a concise detectedTopic and a non-empty 1-2 sentence summary.
                 """.formatted(sourceInstruction, questionCount, difficulty, questionFormat).trim();
     }
 

@@ -397,7 +397,7 @@ export default function App() {
                 <h1>AI Question Generator</h1>
                 <span className="studio-tag">Studio</span>
               </div>
-              <p>Transform topics, PDFs, or photos into structured assessments with Gemini</p>
+              <p>Transform topics or documents into structured assessments with Ollama ({health?.aiModel || "qwen2.5:7b"})</p>
             </div>
           </div>
 
@@ -409,15 +409,17 @@ export default function App() {
                 {health?.status === "UP" ? "Backend Ready" : "Backend Offline"}
               </span>
               <span
-                className={`pill ${health?.geminiApiKeyConfigured ? "pill-ok" : "pill-warn"}`}
+                className={`pill ${health?.aiModelReady ? "pill-ok" : "pill-warn"}`}
                 title={
-                  health?.geminiApiKeyConfigured
-                    ? "Gemini API key configured"
-                    : "Set GEMINI_API_KEY in .env"
+                  health?.aiModelReady
+                    ? `Ollama model ${health?.aiModel || "qwen2.5:7b"} is ready`
+                    : `Ensure FastAPI ai-service and Ollama (${health?.aiModel || "qwen2.5:7b"}) are running`
                 }
               >
                 <span className="status-dot" />
-                {health?.geminiApiKeyConfigured ? "Gemini Connected" : "API Key Missing"}
+                {health?.aiModelReady
+                  ? `Ollama: ${health?.aiModel || "qwen2.5:7b"}`
+                  : "Ollama Offline"}
               </span>
             </div>
 
@@ -816,7 +818,7 @@ export default function App() {
                 <Loader2 size={22} className="spin accent-icon" />
                 <div>
                   <strong>Crafting {questionCount} {difficulty.toLowerCase()} questions...</strong>
-                  <p>Assembling System Prompt and calling Gemini.</p>
+                  <p>Assembling System Prompt and calling Ollama ({health?.aiModel || "qwen2.5:7b"}).</p>
                 </div>
               </div>
               {[1, 2, 3].map((idx) => (

@@ -1,18 +1,19 @@
 # AI Question Generator
 
 A full-stack **AI Question Generator** built with:
-- **Frontend**: React + Vite (`frontend/`) — single-page interface supporting Topic Name, PDF/Document upload, and Photo/Image upload with client-side size limit validation.
+- **Frontend**: React + Vite (`frontend/`) — single-page studio supporting Topic Name, PDF/Document upload, and Photo/Image upload with client-side size limit validation and interactive Practice Quiz mode.
 - **Backend**: Spring Boot 3.4 + Java 21 (`backend/`) — receives requests, constructs the **System Prompt + Topic + Additional Comments + Question Count**, forwards requests/files to FastAPI, and persists results in MySQL.
-- **AI Processing**: Python 3.12 + FastAPI + Google Gemini (`ai-service/`) — processes topics, PDFs/documents, and images via `google-genai` and returns structured JSON questions.
+- **AI Processing**: Python 3.12 + FastAPI + **Ollama (`qwen2.5:7b`)** (`ai-service/`) — extracts text from PDF/documents and calls local Ollama `/api/chat` with structured JSON schema output.
 - **Database**: MySQL 8 (`database/schema.sql`) — stores generation metadata, system prompts, and generated questions.
 
 ## 1. Configure `.env`
 
-Open the root `.env` file and add your Gemini API key and MySQL credentials:
+Check the root `.env` file:
 
 ```env
-GEMINI_API_KEY=your_actual_gemini_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=qwen2.5:7b
+OLLAMA_VISION_MODEL=
 
 MYSQL_HOST=localhost
 MYSQL_PORT=3306
@@ -23,34 +24,39 @@ MYSQL_PASSWORD=root
 MAX_FILE_SIZE_MB=5
 ```
 
-> **Upload Size Limit**: Both PDF/document uploads and photo/image uploads are capped at `5 MB` (`MAX_FILE_SIZE_MB=5`) across React, Spring Boot, and FastAPI.
+> **Upload Size Limit**: Document and photo uploads are capped at `5 MB` (`MAX_FILE_SIZE_MB=5`) across React, Spring Boot, and FastAPI.  
+> **Note on Photos**: `qwen2.5:7b` is text-only. If you want photo/diagram analysis, pull a vision model (e.g. `ollama pull qwen2.5vl:7b`) and set `OLLAMA_VISION_MODEL=qwen2.5vl:7b` in `.env`.
 
 ## 2. Database Setup (MySQL)
 
-Spring Boot auto-creates the database (`createDatabaseIfNotExist=true`) and tables (`ddl-auto=update`) on startup, or you can run `database/schema.sql` manually in MySQL Workbench / CLI.
+Spring Boot auto-creates the database (`createDatabaseIfNotExist=true`) and tables (`ddl-auto=update`) on startup, or you can run `database/schema.sql` manually.
 
-## 3. Run Python FastAPI AI Service (`ai-service/`)
+## 3. Ensure Ollama Has `qwen2.5:7b`
+
+```powershell
+ollama list
+```
+
+## 4. Run Python FastAPI AI Service (`ai-service/`)
 
 ```powershell
 cd ai-service
-.\.venv\Scripts\Activate.ps1
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-## 4. Run Spring Boot Backend (`backend/`)
+## 5. Run Spring Boot Backend (`backend/`)
 
 ```powershell
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-23"
 cd backend
 mvn spring-boot:run
 ```
 
-Backend runs on `http://localhost:8080`.
-
-## 5. Run React Frontend (`frontend/`)
+## 6. Run React Frontend (`frontend/`)
 
 ```powershell
 cd frontend
 npm run dev
 ```
 
-Frontend runs on `http://localhost:5173`.
+Open **http://localhost:5173** in your browser.

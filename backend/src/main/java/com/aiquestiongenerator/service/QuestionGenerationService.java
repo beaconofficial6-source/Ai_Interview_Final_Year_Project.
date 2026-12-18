@@ -30,7 +30,6 @@ public class QuestionGenerationService {
     private final QuestionGenerationRepository repository;
     private final PromptBuilderService promptBuilderService;
     private final AiServiceClient aiServiceClient;
-    private final DirectGeminiClient directGeminiClient;
     private final AppProperties appProperties;
     private final ObjectMapper objectMapper;
 
@@ -38,14 +37,12 @@ public class QuestionGenerationService {
             QuestionGenerationRepository repository,
             PromptBuilderService promptBuilderService,
             AiServiceClient aiServiceClient,
-            DirectGeminiClient directGeminiClient,
             AppProperties appProperties,
             ObjectMapper objectMapper
     ) {
         this.repository = repository;
         this.promptBuilderService = promptBuilderService;
         this.aiServiceClient = aiServiceClient;
-        this.directGeminiClient = directGeminiClient;
         this.appProperties = appProperties;
         this.objectMapper = objectMapper;
     }
@@ -92,13 +89,9 @@ public class QuestionGenerationService {
                 inputType, topic, questionCount, difficulty, questionFormat, additionalComment, filename
         );
 
-        AiServiceResponseDto aiResponse = appProperties.getAi().isDirectGemini()
-                ? directGeminiClient.generateQuestions(
-                        systemPrompt, userPrompt, questionCount, hasFile ? file : null
-                )
-                : aiServiceClient.generateQuestions(
-                        systemPrompt, userPrompt, questionCount, inputType, hasFile ? file : null
-                );
+        AiServiceResponseDto aiResponse = aiServiceClient.generateQuestions(
+                systemPrompt, userPrompt, questionCount, inputType, hasFile ? file : null
+        );
 
         String resolvedTopic = (topic != null && !topic.isBlank())
                 ? topic.trim()
@@ -165,24 +158,18 @@ public class QuestionGenerationService {
     }
 
     public HealthResponseDto getSystemHealth() {
-        if (appProperties.getAi().isDirectGemini()) {
-            return new HealthResponseDto(
-                    "UP",
-                    "spring-boot-backend",
-                    "DIRECT_GEMINI",
-                    appProperties.getGemini().isConfigured(),
-                    appProperties.getUpload().getMaxFileSizeMb()
-            );
-        }
-
         Map<String, Object> aiHealth = aiServiceClient.checkHealth();
         String aiStatus = String.valueOf(aiHealth.getOrDefault("status", "DOWN"));
-        boolean apiKeyConfigured = Boolean.TRUE.equals(aiHealth.get("apiKeyConfigured"));
+        String aiModel = String.valueOf(aiHealth.getOrDefault("model", "qwen2.5:7b"));
+        boolean ollamaReachable = Boolean.TRUE.equals(aiHealth.get("ollamaReachable"));
+        boolean modelAvailable = Boolean.TRUE.equals(aiHealth.get("modelAvailable"));
+        boolean modelReady = "UP".equalsIgnoreCase(aiStatus) && ollamaReachable && modelAvailable;
         return new HealthResponseDto(
                 "UP",
                 "spring-boot-backend",
                 aiStatus,
-                apiKeyConfigured,
+                aiModel,
+                modelReady,
                 appProperties.getUpload().getMaxFileSizeMb()
         );
     }

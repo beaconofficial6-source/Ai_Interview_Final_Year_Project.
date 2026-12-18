@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List
 from pydantic import BaseModel, Field
 
 
@@ -10,12 +10,13 @@ class QuestionItem(BaseModel):
         description="Question format: MCQ, SHORT_ANSWER, or TRUE_FALSE",
     )
     options: List[str] = Field(
-        default_factory=list,
-        description="Answer options for MCQ or TRUE_FALSE; empty list for SHORT_ANSWER",
+        ...,
+        description="4 answer options for MCQ, ['True', 'False'] for TRUE_FALSE, or [] for SHORT_ANSWER",
     )
     correctAnswer: str = Field(..., min_length=1, description="The correct answer")
     explanation: str = Field(
-        default="",
+        ...,
+        min_length=1,
         description="Concise explanation of why the answer is correct",
     )
 
@@ -23,7 +24,8 @@ class QuestionItem(BaseModel):
 class AiGenerateResponse(BaseModel):
     detectedTopic: str = Field(..., description="Resolved or inferred topic title")
     summary: str = Field(
-        default="",
+        ...,
+        min_length=1,
         description="Brief 1-2 sentence summary of the source material or topic covered",
     )
     questions: List[QuestionItem] = Field(..., min_length=1)
@@ -32,6 +34,8 @@ class AiGenerateResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     service: str
+    provider: str
     model: str
-    apiKeyConfigured: bool
+    ollamaReachable: bool
+    modelAvailable: bool
     maxFileSizeMb: int

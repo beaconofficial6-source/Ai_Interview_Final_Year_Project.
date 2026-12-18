@@ -3,7 +3,6 @@ package com.aiquestiongenerator;
 import com.aiquestiongenerator.dto.AiServiceResponseDto;
 import com.aiquestiongenerator.dto.QuestionItemDto;
 import com.aiquestiongenerator.service.AiServiceClient;
-import com.aiquestiongenerator.service.DirectGeminiClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -15,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
@@ -31,9 +31,6 @@ class QuestionControllerTest {
 
     @MockitoBean
     private AiServiceClient aiServiceClient;
-
-    @MockitoBean
-    private DirectGeminiClient directGeminiClient;
 
     @Test
     void generateByTopicAndFetchHistory() throws Exception {
@@ -52,13 +49,20 @@ class QuestionControllerTest {
                 )
         );
 
-        when(directGeminiClient.generateQuestions(anyString(), anyString(), eq(1), isNull()))
+        when(aiServiceClient.checkHealth()).thenReturn(Map.of(
+                "status", "UP",
+                "model", "qwen2.5:7b",
+                "ollamaReachable", true,
+                "modelAvailable", true
+        ));
+        when(aiServiceClient.generateQuestions(anyString(), anyString(), eq(1), eq("TOPIC"), isNull()))
                 .thenReturn(mockedAi);
 
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
-                .andExpect(jsonPath("$.aiServiceStatus").value("DIRECT_GEMINI"));
+                .andExpect(jsonPath("$.aiModel").value("qwen2.5:7b"))
+                .andExpect(jsonPath("$.aiModelReady").value(true));
 
         mockMvc.perform(multipart("/api/questions/generate")
                         .param("inputType", "TOPIC")

@@ -21,6 +21,12 @@ class QuestionItem(BaseModel):
     )
 
 
+class RagSourceItem(BaseModel):
+    title: str
+    url: str = ""
+    sourceType: str = "web"
+
+
 class AiGenerateResponse(BaseModel):
     detectedTopic: str = Field(..., description="Resolved or inferred topic title")
     summary: str = Field(
@@ -29,6 +35,14 @@ class AiGenerateResponse(BaseModel):
         description="Brief 1-2 sentence summary of the source material or topic covered",
     )
     questions: List[QuestionItem] = Field(..., min_length=1)
+    ragUsed: bool = Field(
+        default=False,
+        description="Whether RAG retrieval / MCP web search grounded the generation",
+    )
+    sources: List[RagSourceItem] = Field(
+        default_factory=list,
+        description="Retrieved sources (web URLs or uploaded document)",
+    )
 
 
 class HealthResponse(BaseModel):
@@ -36,6 +50,8 @@ class HealthResponse(BaseModel):
     service: str
     provider: str
     model: str
+    embedModel: str
     ollamaReachable: bool
     modelAvailable: bool
+    tavilyConfigured: bool
     maxFileSizeMb: int

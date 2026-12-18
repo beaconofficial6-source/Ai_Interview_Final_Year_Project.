@@ -404,6 +404,18 @@ textarea {
   resize: vertical;
 }
 
+.optional-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.upload-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 /* Dropzone */
 .dropzone {
   border: 2px dashed var(--border-strong);
@@ -413,6 +425,22 @@ textarea {
   cursor: pointer;
   background: var(--surface-alt);
   transition: all 0.18s ease;
+}
+
+.dropzone.compact {
+  padding: 12px 14px;
+  text-align: left;
+}
+
+.dropzone-inline-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dropzone-inline-text {
+  flex: 1;
+  min-width: 0;
 }
 
 .dropzone:hover,
@@ -432,9 +460,16 @@ textarea {
   place-items: center;
 }
 
+.dropzone-badge.small {
+  width: 38px;
+  height: 38px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
 .dropzone-title {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   font-weight: 600;
 }
 
@@ -450,6 +485,11 @@ textarea {
   flex-wrap: wrap;
   gap: 5px;
   margin-top: 10px;
+}
+
+.ext-pills.inline {
+  justify-content: flex-start;
+  margin-top: 5px;
 }
 
 .ext-pills span {
@@ -845,6 +885,10 @@ textarea {
   text-align: left;
 }
 
+.capability-grid.two-cards {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 @media (max-width: 720px) {
   .capability-grid {
     grid-template-columns: 1fr;
@@ -969,6 +1013,49 @@ textarea {
   margin: 0;
   color: var(--text-muted);
   font-size: 0.9rem;
+}
+
+.rag-sources-bar {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rag-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.rag-source-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rag-source-chip {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+a.rag-source-chip:hover {
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 /* Study Mode Switcher */

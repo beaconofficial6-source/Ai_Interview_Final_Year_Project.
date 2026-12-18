@@ -28,13 +28,14 @@ public class QuestionController {
 
     @PostMapping(value = "/questions/generate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<GenerationResponseDto> generateQuestions(
-            @RequestParam(value = "inputType", defaultValue = "TOPIC") String inputType,
+            @RequestParam(value = "inputType", required = false) String inputType,
             @RequestParam(value = "topic", required = false) String topic,
             @RequestParam(value = "questionCount", defaultValue = "5") int questionCount,
             @RequestParam(value = "difficulty", defaultValue = "MEDIUM") String difficulty,
             @RequestParam(value = "questionFormat", defaultValue = "MIXED") String questionFormat,
             @RequestParam(value = "additionalComment", required = false) String additionalComment,
-            @RequestPart(value = "file", required = false) MultipartFile file
+            @RequestPart(value = "file", required = false) MultipartFile file,
+            @RequestPart(value = "image", required = false) MultipartFile image
     ) {
         GenerationResponseDto response = service.generateAndSave(
                 inputType,
@@ -43,7 +44,8 @@ public class QuestionController {
                 difficulty,
                 questionFormat,
                 additionalComment,
-                file
+                file,
+                image
         );
         return ResponseEntity.ok(response);
     }

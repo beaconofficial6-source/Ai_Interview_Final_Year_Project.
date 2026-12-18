@@ -37,7 +37,8 @@ public class AiServiceClient {
             String userPrompt,
             int questionCount,
             String inputType,
-            MultipartFile file
+            MultipartFile documentFile,
+            MultipartFile imageFile
     ) {
         MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
         form.add("system_prompt", systemPrompt);
@@ -45,29 +46,8 @@ public class AiServiceClient {
         form.add("question_count", String.valueOf(questionCount));
         form.add("input_type", inputType);
 
-        if (file != null && !file.isEmpty()) {
-            try {
-                byte[] bytes = file.getBytes();
-                String originalFilename = file.getOriginalFilename() != null
-                        ? file.getOriginalFilename()
-                        : "upload.bin";
-                MediaType mediaType = file.getContentType() != null
-                        ? MediaType.parseMediaType(file.getContentType())
-                        : MediaType.APPLICATION_OCTET_STREAM;
-
-                ByteArrayResource resource = new ByteArrayResource(bytes) {
-                    @Override
-                    public String getFilename() {
-                        return originalFilename;
-                    }
-                };
-                HttpHeaders fileHeaders = new HttpHeaders();
-                fileHeaders.setContentType(mediaType);
-                form.add("file", new HttpEntity<>(resource, fileHeaders));
-            } catch (IOException ex) {
-                throw new AiServiceException(HttpStatus.BAD_REQUEST, "Failed to read uploaded file bytes.");
-            }
-        }
+        appendFilePart(form, "file", documentFile);
+        appendFilePart(form, "image", imageFile);
 
         try {
             AiServiceResponseDto response = restClient.post()
@@ -96,6 +76,33 @@ public class AiServiceClient {
         }
     }
 
+    private void appendFilePart(MultiValueMap<String, Object> form, String fieldName, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            return;
+        }
+        try {
+            byte[] bytes = file.getBytes();
+            String originalFilename = file.getOriginalFilename() != null
+                    ? file.getOriginalFilename()
+                    : fieldName + ".bin";
+            MediaType mediaType = file.getContentType() != null
+                    ? MediaType.parseMediaType(file.getContentType())
+                    : MediaType.APPLICATION_OCTET_STREAM;
+
+            ByteArrayResource resource = new ByteArrayResource(bytes) {
+                @Override
+                public String getFilename() {
+                    return originalFilename;
+                }
+            };
+            HttpHeaders fileHeaders = new HttpHeaders();
+            fileHeaders.setContentType(mediaType);
+            form.add(fieldName, new HttpEntity<>(resource, fileHeaders));
+        } catch (IOException ex) {
+            throw new AiServiceException(HttpStatus.BAD_REQUEST, "Failed to read uploaded file bytes.");
+        }
+    }
+
     @SuppressWarnings("unchecked")
     public Map<String, Object> checkHealth() {
         try {
@@ -105,7 +112,7 @@ public class AiServiceClient {
                     .body(Map.class);
             return result != null ? result : Map.of("status", "UNKNOWN");
         } catch (Exception ex) {
-            return Map.of("status", "DOWN", "apiKeyConfigured", false);
+            return Map.of("status", "DOWN", "ollamaReachable", false, "modelAvailable", false);
         }
     }
 

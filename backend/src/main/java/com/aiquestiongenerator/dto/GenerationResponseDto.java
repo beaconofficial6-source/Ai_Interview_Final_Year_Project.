@@ -13,8 +13,9 @@ public record GenerationResponseDto(
         String questionFormat,
         String sourceFilename,
         Long sourceFileSizeBytes,
-        String systemPromptUsed,
         String summary,
+        boolean ragUsed,
+        List<RagSourceDto> sources,
         Instant createdAt,
         List<QuestionItemDto> questions
 ) {

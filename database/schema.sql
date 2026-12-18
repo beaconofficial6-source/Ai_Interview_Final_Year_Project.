@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS question_generations (
     source_file_size_bytes BIGINT NULL,
     system_prompt_used TEXT NOT NULL,
     summary TEXT NULL,
+    rag_used BOOLEAN NOT NULL DEFAULT FALSE,
+    sources_json TEXT NULL,
     created_at DATETIME(6) NOT NULL,
     INDEX idx_generations_created_at (created_at DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

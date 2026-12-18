@@ -21,7 +21,6 @@ export async function fetchHealth() {
 }
 
 export async function generateQuestions({
-  inputType,
   topic,
   questionCount,
   difficulty,
@@ -30,7 +29,6 @@ export async function generateQuestions({
   file,
 }) {
   const formData = new FormData();
-  formData.append("inputType", inputType);
   if (topic && topic.trim()) {
     formData.append("topic", topic.trim());
   }

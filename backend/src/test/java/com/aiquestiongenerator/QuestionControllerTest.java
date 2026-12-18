@@ -2,6 +2,7 @@ package com.aiquestiongenerator;
 
 import com.aiquestiongenerator.dto.AiServiceResponseDto;
 import com.aiquestiongenerator.dto.QuestionItemDto;
+import com.aiquestiongenerator.dto.RagSourceDto;
 import com.aiquestiongenerator.service.AiServiceClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +34,7 @@ class QuestionControllerTest {
     private AiServiceClient aiServiceClient;
 
     @Test
-    void generateByTopicAndFetchHistory() throws Exception {
+    void generateByTopicDoesNotExposeSystemPromptAndFetchesHistory() throws Exception {
         AiServiceResponseDto mockedAi = new AiServiceResponseDto(
                 "Spring Boot",
                 "Covers Spring Boot fundamentals.",
@@ -46,23 +47,27 @@ class QuestionControllerTest {
                                 "@SpringBootApplication",
                                 "It combines @Configuration, @EnableAutoConfiguration, and @ComponentScan."
                         )
-                )
+                ),
+                true,
+                List.of(new RagSourceDto("Spring Boot Docs", "https://spring.io", "tavily_web"))
         );
 
         when(aiServiceClient.checkHealth()).thenReturn(Map.of(
                 "status", "UP",
                 "model", "qwen2.5:7b",
                 "ollamaReachable", true,
-                "modelAvailable", true
+                "modelAvailable", true,
+                "tavilyConfigured", false
         ));
-        when(aiServiceClient.generateQuestions(anyString(), anyString(), eq(1), eq("TOPIC"), isNull()))
+        when(aiServiceClient.generateQuestions(anyString(), anyString(), eq(1), eq("TOPIC"), isNull(), isNull()))
                 .thenReturn(mockedAi);
 
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.aiModel").value("qwen2.5:7b"))
-                .andExpect(jsonPath("$.aiModelReady").value(true));
+                .andExpect(jsonPath("$.aiModelReady").value(true))
+                .andExpect(jsonPath("$.tavilyConfigured").value(false));
 
         mockMvc.perform(multipart("/api/questions/generate")
                         .param("inputType", "TOPIC")
@@ -73,11 +78,50 @@ class QuestionControllerTest {
                         .param("additionalComment", "Focus on annotations"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.topic").value("Spring Boot"))
+                .andExpect(jsonPath("$.ragUsed").value(true))
+                .andExpect(jsonPath("$.sources[0].title").value("Spring Boot Docs"))
+                .andExpect(jsonPath("$.systemPromptUsed").doesNotExist())
                 .andExpect(jsonPath("$.questions[0].correctAnswer").value("@SpringBootApplication"));
 
         mockMvc.perform(get("/api/questions/history"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].topic").value("Spring Boot"));
+    }
+
+    @Test
+    void generateWithUploadedPdfFile() throws Exception {
+        AiServiceResponseDto mockedAi = new AiServiceResponseDto(
+                "Transformer Research Paper",
+                "Covers attention mechanism and publication date.",
+                List.of(
+                        new QuestionItemDto(
+                                1,
+                                "When was the paper published?",
+                                "SHORT_ANSWER",
+                                List.of(),
+                                "2017",
+                                "Published in June 2017."
+                        )
+                ),
+                true,
+                List.of(new RagSourceDto("paper.pdf", "", "document"))
+        );
+
+        when(aiServiceClient.generateQuestions(anyString(), anyString(), eq(1), eq("FILE"), notNull(), isNull()))
+                .thenReturn(mockedAi);
+
+        MockMultipartFile pdfFile = new MockMultipartFile(
+                "file", "paper.pdf", "application/pdf", "%PDF-1.4 dummy".getBytes(StandardCharsets.UTF_8)
+        );
+
+        mockMvc.perform(multipart("/api/questions/generate")
+                        .file(pdfFile)
+                        .param("topic", "Transformer Research Paper")
+                        .param("questionCount", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.inputType").value("FILE"))
+                .andExpect(jsonPath("$.sourceFilename").value("paper.pdf"))
+                .andExpect(jsonPath("$.systemPromptUsed").doesNotExist());
     }
 
     @Test
@@ -100,7 +144,7 @@ class QuestionControllerTest {
     @Test
     void rejectInvalidImageExtension() throws Exception {
         MockMultipartFile badFile = new MockMultipartFile(
-                "file",
+                "image",
                 "notes.pdf",
                 "application/pdf",
                 "dummy".getBytes(StandardCharsets.UTF_8)
@@ -108,7 +152,6 @@ class QuestionControllerTest {
 
         mockMvc.perform(multipart("/api/questions/generate")
                         .file(badFile)
-                        .param("inputType", "IMAGE")
                         .param("questionCount", "2"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid photo format. Allowed image formats: PNG, JPG, JPEG, WEBP."));

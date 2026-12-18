@@ -6,6 +6,7 @@ public record HealthResponseDto(
         String aiServiceStatus,
         String aiModel,
         boolean aiModelReady,
+        boolean tavilyConfigured,
         int maxFileSizeMb
 ) {
 }

@@ -43,6 +43,12 @@ public class QuestionGeneration {
     @Column(name = "summary", columnDefinition = "TEXT")
     private String summary;
 
+    @Column(name = "rag_used", nullable = false)
+    private boolean ragUsed;
+
+    @Column(name = "sources_json", columnDefinition = "TEXT")
+    private String sourcesJson;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -144,6 +150,22 @@ public class QuestionGeneration {
 
     public void setSummary(String summary) {
         this.summary = summary;
+    }
+
+    public boolean isRagUsed() {
+        return ragUsed;
+    }
+
+    public void setRagUsed(boolean ragUsed) {
+        this.ragUsed = ragUsed;
+    }
+
+    public String getSourcesJson() {
+        return sourcesJson;
+    }
+
+    public void setSourcesJson(String sourcesJson) {
+        this.sourcesJson = sourcesJson;
     }
 
     public Instant getCreatedAt() {

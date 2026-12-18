@@ -5,13 +5,12 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Copy,
   Download,
   Eye,
   EyeOff,
   FileText,
+  Globe,
   GraduationCap,
   History,
   Image as ImageIcon,
@@ -22,7 +21,6 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
-  Terminal,
   Trash2,
   UploadCloud,
   Wand2,
@@ -40,6 +38,7 @@ import {
 const DEFAULT_MAX_FILE_SIZE_MB = 5;
 const DOCUMENT_EXTENSIONS = [".pdf", ".txt", ".md", ".csv"];
 const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp"];
+const ALL_ALLOWED_EXTENSIONS = [...DOCUMENT_EXTENSIONS, ...IMAGE_EXTENSIONS];
 const QUESTION_PRESETS = [5, 10, 15, 20, 30];
 
 const DIFFICULTIES = [
@@ -57,10 +56,10 @@ const FORMATS = [
 ];
 
 const PROMPT_CHIPS = [
+  "Include key dates & findings from paper",
   "GATE / Competitive exam level",
   "Interview-style conceptual questions",
   "Include numerical & edge-case scenarios",
-  "Beginner-friendly with clear steps",
 ];
 
 function formatBytes(bytes) {
@@ -85,14 +84,13 @@ function formatRelativeTime(iso) {
 }
 
 function InputTypeIcon({ type, size = 15 }) {
-  if (type === "FILE") return <FileText size={size} />;
+  if (type === "FILE" || type === "COMBINED") return <FileText size={size} />;
   if (type === "IMAGE") return <ImageIcon size={size} />;
   return <BookOpen size={size} />;
 }
 
 export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem("aqg_theme") || "light");
-  const [inputType, setInputType] = useState("TOPIC");
   const [topic, setTopic] = useState("");
   const [questionCount, setQuestionCount] = useState(5);
   const [difficulty, setDifficulty] = useState("MEDIUM");
@@ -115,7 +113,6 @@ export default function App() {
   const [showAllAnswers, setShowAllAnswers] = useState(false);
   const [revealedIds, setRevealedIds] = useState({});
   const [quizSelections, setQuizSelections] = useState({});
-  const [showSystemPrompt, setShowSystemPrompt] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const [history, setHistory] = useState([]);
@@ -165,23 +162,14 @@ export default function App() {
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
-  function handleTabChange(nextType) {
-    setInputType(nextType);
-    setError("");
-    clearSelectedFile();
-  }
-
-  function validateAndSetFile(file, mode) {
+  function validateAndSetFile(file) {
     if (!file) return;
     setError("");
 
     const ext = getExtension(file.name);
-    const allowed = mode === "IMAGE" ? IMAGE_EXTENSIONS : DOCUMENT_EXTENSIONS;
-    if (!allowed.includes(ext)) {
+    if (!ALL_ALLOWED_EXTENSIONS.includes(ext)) {
       setError(
-        mode === "IMAGE"
-          ? `Unsupported photo format "${ext || "unknown"}". Allowed: PNG, JPG, JPEG, WEBP.`
-          : `Unsupported document format "${ext || "unknown"}". Allowed: PDF, TXT, MD, CSV.`
+        `Unsupported file format "${ext || "unknown"}". Allowed: PDF, TXT, MD, CSV, PNG, JPG, JPEG, WEBP.`
       );
       clearSelectedFile();
       return;
@@ -198,7 +186,7 @@ export default function App() {
 
     if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
     setSelectedFile(file);
-    if (mode === "IMAGE") {
+    if (IMAGE_EXTENSIONS.includes(ext)) {
       setImagePreviewUrl(URL.createObjectURL(file));
     } else {
       setImagePreviewUrl(null);
@@ -234,24 +222,14 @@ export default function App() {
       return;
     }
 
-    if (inputType === "TOPIC" && !topic.trim()) {
-      setError("Please enter a topic name to generate questions.");
-      return;
-    }
-
-    if ((inputType === "FILE" || inputType === "IMAGE") && !selectedFile) {
-      setError(
-        inputType === "FILE"
-          ? `Please select a PDF or document file (max ${maxFileSizeMb} MB).`
-          : `Please select a photo/image (max ${maxFileSizeMb} MB).`
-      );
+    if (!topic.trim() && !selectedFile) {
+      setError("Please enter a Topic / Title or upload a file (PDF, doc, or photo).");
       return;
     }
 
     setLoading(true);
     try {
       const data = await generateQuestions({
-        inputType,
         topic,
         questionCount: count,
         difficulty,
@@ -385,7 +363,7 @@ export default function App() {
     <div className="app-shell">
       <div className="ambient-glow" aria-hidden="true" />
 
-      {/* Sticky Glass Header */}
+      {/* Sticky Glass Topbar */}
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand">
@@ -397,7 +375,10 @@ export default function App() {
                 <h1>AI Question Generator</h1>
                 <span className="studio-tag">Studio</span>
               </div>
-              <p>Transform topics or documents into structured assessments with Ollama ({health?.aiModel || "qwen2.5:7b"})</p>
+              <p>
+                Transform topics, research papers, or files into structured assessments with Ollama (
+                {health?.aiModel || "qwen2.5:7b"})
+              </p>
             </div>
           </div>
 
@@ -421,6 +402,17 @@ export default function App() {
                   ? `Ollama: ${health?.aiModel || "qwen2.5:7b"}`
                   : "Ollama Offline"}
               </span>
+              <span
+                className={`pill ${health?.tavilyConfigured ? "pill-ok" : "pill-warn"}`}
+                title={
+                  health?.tavilyConfigured
+                    ? "Tavily MCP web search is enabled for current topics"
+                    : "Add TAVILY_API_KEY in .env to enable live web search for current topics"
+                }
+              >
+                <span className="status-dot" />
+                {health?.tavilyConfigured ? "Web RAG: Tavily Ready" : "Web RAG: Key Not Set"}
+              </span>
             </div>
 
             <button
@@ -437,13 +429,13 @@ export default function App() {
       </header>
 
       <main className="main-grid">
-        {/* Left Studio Rail */}
+        {/* Left Studio Rail: 2 Input Sections (Text + File) */}
         <aside className="left-column">
           <form className="card form-card" onSubmit={handleSubmit}>
             <div className="card-header">
               <div className="header-title-group">
                 <SlidersHorizontal size={17} className="accent-icon" />
-                <h2>Configure Prompt</h2>
+                <h2>Source &amp; Settings</h2>
               </div>
               <button
                 type="button"
@@ -456,152 +448,105 @@ export default function App() {
               </button>
             </div>
 
-            {/* Segmented Source Control */}
-            <div className="tab-group" role="tablist" aria-label="Input source">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={inputType === "TOPIC"}
-                className={`tab-btn ${inputType === "TOPIC" ? "active" : ""}`}
-                onClick={() => handleTabChange("TOPIC")}
-              >
-                <BookOpen size={15} />
-                <span>Topic</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={inputType === "FILE"}
-                className={`tab-btn ${inputType === "FILE" ? "active" : ""}`}
-                onClick={() => handleTabChange("FILE")}
-              >
-                <FileText size={15} />
-                <span>PDF / File</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={inputType === "IMAGE"}
-                className={`tab-btn ${inputType === "IMAGE" ? "active" : ""}`}
-                onClick={() => handleTabChange("IMAGE")}
-              >
-                <ImageIcon size={15} />
-                <span>Photo</span>
-              </button>
-            </div>
-
-            {/* Topic Field */}
+            {/* Section 1: Text (Topic / Title) */}
             <div className="field">
-              <label htmlFor="topic-input">
-                {inputType === "TOPIC"
-                  ? "Topic Name"
-                  : "Focus Topic (Optional)"}
-                {inputType === "TOPIC" && <span className="req-dot">*</span>}
-              </label>
+              <div className="label-row">
+                <label htmlFor="topic-input">Topic / Title</label>
+                <span className="optional-tag">
+                  {selectedFile ? "Optional focus title" : "Required if no file"}
+                </span>
+              </div>
               <input
                 id="topic-input"
                 type="text"
-                placeholder={
-                  inputType === "TOPIC"
-                    ? "e.g., Operating Systems, DBMS Normalization, React Hooks"
-                    : "Optional subtopic focus for the uploaded file"
-                }
+                placeholder="e.g., Attention Is All You Need, Operating Systems, Climate Report"
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
               />
             </div>
 
-            {/* File / Image Dropzone */}
-            {(inputType === "FILE" || inputType === "IMAGE") && (
-              <div className="field">
-                <div className="label-row">
-                  <label>
-                    {inputType === "FILE" ? "Document Upload" : "Photo Upload"}
-                    <span className="req-dot">*</span>
-                  </label>
-                  <span className="limit-tag">Max {maxFileSizeMb} MB</span>
-                </div>
+            {/* Section 2: File (PDF / Document / Photo merged) */}
+            <div className="field">
+              <div className="label-row">
+                <label>
+                  <FileText size={14} className="accent-icon" />
+                  <span>Upload File (PDF, Document, or Image)</span>
+                </label>
+                <span className="limit-tag">Max {maxFileSizeMb} MB</span>
+              </div>
 
-                {!selectedFile ? (
-                  <div
-                    className={`dropzone ${isDragging ? "dragging" : ""}`}
-                    onClick={() => fileInputRef.current?.click()}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDragging(true);
-                    }}
-                    onDragLeave={() => setIsDragging(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setIsDragging(false);
-                      validateAndSetFile(e.dataTransfer.files?.[0], inputType);
-                    }}
-                  >
-                    <div className="dropzone-badge">
-                      <UploadCloud size={22} />
+              {!selectedFile ? (
+                <div
+                  className={`dropzone ${isDragging ? "dragging" : ""}`}
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDragging(false);
+                    validateAndSetFile(e.dataTransfer.files?.[0]);
+                  }}
+                >
+                  <div className="dropzone-badge">
+                    <UploadCloud size={22} />
+                  </div>
+                  <p className="dropzone-title">
+                    Drop your PDF, doc, or image here or <span>browse</span>
+                  </p>
+                  <div className="ext-pills">
+                    {ALL_ALLOWED_EXTENSIONS.map((ext) => (
+                      <span key={ext}>{ext.replace(".", "").toUpperCase()}</span>
+                    ))}
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    className="hidden-input"
+                    accept=".pdf,.txt,.md,.csv,.png,.jpg,.jpeg,.webp"
+                    onChange={(e) => validateAndSetFile(e.target.files?.[0])}
+                  />
+                </div>
+              ) : (
+                <div className="file-preview-card">
+                  <div className="file-preview-row">
+                    {imagePreviewUrl ? (
+                      <img
+                        src={imagePreviewUrl}
+                        alt="Uploaded preview"
+                        className="image-thumb"
+                      />
+                    ) : (
+                      <div className="file-icon-box">
+                        <FileText size={20} />
+                      </div>
+                    )}
+                    <div className="file-meta">
+                      <div className="file-name">{selectedFile.name}</div>
+                      <div className="file-size">
+                        {formatBytes(selectedFile.size)} of {maxFileSizeMb} MB limit
+                      </div>
                     </div>
-                    <p className="dropzone-title">
-                      Drop your {inputType === "FILE" ? "file" : "photo"} here or{" "}
-                      <span>browse</span>
-                    </p>
-                    <div className="ext-pills">
-                      {(inputType === "FILE" ? DOCUMENT_EXTENSIONS : IMAGE_EXTENSIONS).map(
-                        (ext) => (
-                          <span key={ext}>{ext.replace(".", "").toUpperCase()}</span>
-                        )
-                      )}
-                    </div>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      className="hidden-input"
-                      accept={
-                        inputType === "FILE"
-                          ? ".pdf,.txt,.md,.csv"
-                          : ".png,.jpg,.jpeg,.webp"
-                      }
-                      onChange={(e) => validateAndSetFile(e.target.files?.[0], inputType)}
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={clearSelectedFile}
+                      title="Remove file"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                  <div className="size-bar-track">
+                    <div
+                      className="size-bar-fill"
+                      style={{ width: `${fileUsagePercent}%` }}
                     />
                   </div>
-                ) : (
-                  <div className="file-preview-card">
-                    <div className="file-preview-row">
-                      {imagePreviewUrl ? (
-                        <img
-                          src={imagePreviewUrl}
-                          alt="Uploaded preview"
-                          className="image-thumb"
-                        />
-                      ) : (
-                        <div className="file-icon-box">
-                          <FileText size={22} />
-                        </div>
-                      )}
-                      <div className="file-meta">
-                        <div className="file-name">{selectedFile.name}</div>
-                        <div className="file-size">
-                          {formatBytes(selectedFile.size)} of {maxFileSizeMb} MB limit
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={clearSelectedFile}
-                        title="Remove file"
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-                    <div className="size-bar-track">
-                      <div
-                        className="size-bar-fill"
-                        style={{ width: `${fileUsagePercent}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+                </div>
+              )}
+            </div>
 
             {/* Question Count Slider + Presets */}
             <div className="field">
@@ -686,7 +631,7 @@ export default function App() {
               <textarea
                 id="comment-input"
                 rows={3}
-                placeholder="Describe target audience, exam style, or specific subtopics..."
+                placeholder="Describe target audience, exam style, or ask about specific dates/data..."
                 value={additionalComment}
                 onChange={(e) => setAdditionalComment(e.target.value)}
               />
@@ -787,26 +732,20 @@ export default function App() {
               </div>
               <h2>Ready to Build Your Assessment</h2>
               <p>
-                Enter any topic, upload a study PDF/document, or drop a photo of notes or
-                diagrams. Your backend enriches the prompt and generates tailored questions
-                you can review or practice interactively.
+                Enter a topic or paper title, attach a PDF/document or image file, and generate
+                tailored questions you can review or test yourself on in Practice Quiz mode.
               </p>
 
-              <div className="capability-grid">
+              <div className="capability-grid two-cards">
                 <div className="cap-card">
                   <BookOpen size={18} />
-                  <strong>Topic Mode</strong>
-                  <span>Instant exam or interview sets from any subject name</span>
+                  <strong>Topic &amp; Title</strong>
+                  <span>Generate exam or interview sets from any subject or paper title</span>
                 </div>
                 <div className="cap-card">
                   <FileText size={18} />
-                  <strong>PDF &amp; Docs</strong>
-                  <span>Grounded questions extracted directly from files (max {maxFileSizeMb} MB)</span>
-                </div>
-                <div className="cap-card">
-                  <ImageIcon size={18} />
-                  <strong>Photo &amp; Diagrams</strong>
-                  <span>Multimodal vision questions from textbook pages or charts</span>
+                  <strong>PDF, Docs &amp; Images</strong>
+                  <span>Extracts full text, dates, and metadata cleanly (max {maxFileSizeMb} MB)</span>
                 </div>
               </div>
             </div>
@@ -818,7 +757,9 @@ export default function App() {
                 <Loader2 size={22} className="spin accent-icon" />
                 <div>
                   <strong>Crafting {questionCount} {difficulty.toLowerCase()} questions...</strong>
-                  <p>Assembling System Prompt and calling Ollama ({health?.aiModel || "qwen2.5:7b"}).</p>
+                  <p>
+                    Analyzing your source material with Ollama ({health?.aiModel || "qwen2.5:7b"}).
+                  </p>
                 </div>
               </div>
               {[1, 2, 3].map((idx) => (
@@ -855,6 +796,33 @@ export default function App() {
                     </div>
                     <h2>{result.topic}</h2>
                     {result.summary && <p className="summary-text">{result.summary}</p>}
+                    {result.ragUsed && result.sources && result.sources.length > 0 && (
+                      <div className="rag-sources-bar">
+                        <span className="rag-label">
+                          <Globe size={13} />
+                          <span>Grounded Sources (RAG):</span>
+                        </span>
+                        <div className="rag-source-links">
+                          {result.sources.map((src, idx) =>
+                            src.url ? (
+                              <a
+                                key={idx}
+                                href={src.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="rag-source-chip"
+                              >
+                                {src.title || src.url}
+                              </a>
+                            ) : (
+                              <span key={idx} className="rag-source-chip">
+                                {src.title}
+                              </span>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Mode Switcher: Review vs Interactive Quiz */}
@@ -919,23 +887,7 @@ export default function App() {
                       <span>Export JSON</span>
                     </button>
                   </div>
-
-                  {result.systemPromptUsed && (
-                    <button
-                      type="button"
-                      className="prompt-toggle"
-                      onClick={() => setShowSystemPrompt((v) => !v)}
-                    >
-                      <Terminal size={14} />
-                      <span>System Prompt</span>
-                      {showSystemPrompt ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                    </button>
-                  )}
                 </div>
-
-                {showSystemPrompt && result.systemPromptUsed && (
-                  <pre className="prompt-box">{result.systemPromptUsed}</pre>
-                )}
               </div>
 
               {/* Question Cards */}
